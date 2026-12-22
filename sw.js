@@ -1,4 +1,4 @@
-const CACHE_NAME = 'loka-cemi-math-v7';
+const CACHE_NAME = 'loka-cemi-math-v8';
 const ASSETS = [
   './',
   './index.html',
