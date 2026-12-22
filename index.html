@@ -1152,6 +1152,86 @@ body.mode-quiz {
   text-shadow: 0 2px 0 rgba(43, 36, 48, 0.65);
 }
 
+.end-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+}
+
+.end-stat-pill {
+  flex: 1 1 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(180deg, #fffdf0 0%, #ffe680 100%);
+  border: 3.5px solid #2b2430;
+  border-radius: 20px;
+  padding: 8px 14px;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.7), 0 5px 0 rgba(43, 36, 48, 0.28);
+  color: #3d2400;
+}
+
+.end-stat-pill.stat-score {
+  background: linear-gradient(180deg, #b8ffda 0%, #52e39a 100%);
+  color: #0b4a2b;
+}
+
+.stat-ico {
+  font-size: clamp(22px, 5vw, 28px);
+  line-height: 1;
+}
+
+.stat-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.12;
+}
+
+.stat-lbl {
+  font-size: clamp(11px, 2.2vw, 13px);
+  font-weight: 700;
+  opacity: 0.8;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.stat-val {
+  font-size: clamp(16px, 3.4vw, 20px);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.end-appreciation {
+  width: 100%;
+  max-width: 460px;
+  background: linear-gradient(180deg, #fffef6 0%, #fff2c2 100%);
+  border: 3.5px solid #2b2430;
+  border-radius: 22px;
+  padding: 12px 16px;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.85), 0 5px 0 rgba(43, 36, 48, 0.22);
+  text-align: center;
+}
+
+.appr-title {
+  font-size: clamp(18px, 3.8vw, 23px);
+  font-weight: 900;
+  color: #b34406;
+  margin-bottom: 4px;
+}
+
+.appr-msg {
+  margin: 0;
+  font-size: clamp(14px, 2.9vw, 17px);
+  font-weight: 600;
+  color: #3d2400;
+  line-height: 1.32;
+}
+
 .sticker-badge {
   display: flex;
   flex-direction: column;
@@ -2151,6 +2231,28 @@ body.mode-quiz {
 
         <h2 class="end-title" id="endTitle">Kamu Hebat!</h2>
         <p class="end-sub" id="endSub">Semua teka-teki selesai!</p>
+
+        <div class="end-stats-row" id="endStatsRow">
+          <div class="end-stat-pill">
+            <span class="stat-ico" aria-hidden="true">⏱️</span>
+            <div class="stat-meta">
+              <span class="stat-lbl" id="endTimeLbl">Waktu</span>
+              <span class="stat-val" id="endTimeVal">—</span>
+            </div>
+          </div>
+          <div class="end-stat-pill stat-score">
+            <span class="stat-ico" aria-hidden="true">🎯</span>
+            <div class="stat-meta">
+              <span class="stat-lbl" id="endCorrectLbl">Benar</span>
+              <span class="stat-val" id="endCorrectVal">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="end-appreciation" id="endAppreciation">
+          <div class="appr-title" id="endApprTitle"></div>
+          <p class="appr-msg" id="endApprMsg"></p>
+        </div>
 
         <div class="end-stars" id="endStars"></div>
         <div class="end-score-text" id="endScoreText"></div>
@@ -3159,6 +3261,8 @@ window.LEVELS = [
     caraTimers: [],
     currentVoKey: null,
     currentNarrator: "cemi",
+    startTime: 0,
+    elapsedSec: 0,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -3204,6 +3308,12 @@ window.LEVELS = [
     stickerLabel: $("stickerLabel"),
     endTitle: $("endTitle"),
     endSub: $("endSub"),
+    endTimeLbl: $("endTimeLbl"),
+    endTimeVal: $("endTimeVal"),
+    endCorrectLbl: $("endCorrectLbl"),
+    endCorrectVal: $("endCorrectVal"),
+    endApprTitle: $("endApprTitle"),
+    endApprMsg: $("endApprMsg"),
     endStars: $("endStars"),
     endScoreText: $("endScoreText"),
     btnPlayAgain: $("btnPlayAgain"),
@@ -4244,17 +4354,77 @@ window.LEVELS = [
   }
 
   // ===== End Screen =====
+  function formatDuration(sec) {
+    const s = Math.max(1, Math.round(sec || 1));
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    if (isID()) {
+      if (mins === 0) return `${rem} detik`;
+      if (rem === 0) return `${mins} menit`;
+      return `${mins} menit ${rem} detik`;
+    }
+    if (mins === 0) return `${rem} sec`;
+    if (rem === 0) return `${mins} min`;
+    return `${mins} min ${rem} sec`;
+  }
+
+  function getAppreciation(scoreRatio, sec, level) {
+    const fastSec = level === 1 ? 300 : level === 2 ? 420 : 540; // 5 / 7 / 9 menit
+    const midSec = fastSec + 240;                                // 9 / 11 / 13 menit
+    if (scoreRatio >= 0.85) {
+      if (sec <= fastSec) {
+        return isID()
+          ? { title: "🏆 Juara Kilat & Cerdas!", msg: "Luar biasa! Kamu menyelesaikan semua soal dengan cepat dan sangat tepat!" }
+          : { title: "🏆 Lightning Genius!", msg: "Amazing! You solved the puzzles super fast and almost all were right!" };
+      }
+      if (sec <= midSec) {
+        return isID()
+          ? { title: "🌟 Bintang Hebat!", msg: "Keren sekali! Fokusmu mantap dan hampir semua jawaban benar!" }
+          : { title: "🌟 Super Star!", msg: "Awesome focus! Almost every single answer was right!" };
+      }
+      return isID()
+        ? { title: "🎯 Teliti & Juara!", msg: "Hebat! Kamu sabar berpikir sampai hampir semua soal benar!" }
+        : { title: "🎯 Careful Champion!", msg: "Great job taking your time and getting almost every answer right!" };
+    }
+    if (scoreRatio >= 0.60) {
+      if (sec <= fastSec) {
+        return isID()
+          ? { title: "⚡ Cepat & Semangat!", msg: "Cepat sekali! Sedikit lagi tambah teliti, pasti makin keren!" }
+          : { title: "⚡ Speedy & Brave!", msg: "So fast! Take a tiny bit more time to check and you'll ace it!" };
+      }
+      return isID()
+        ? { title: "💪 Pejuang Pintar!", msg: "Bagus banget! Kamu berhasil menyelesaikan semua soal dengan semangat!" }
+        : { title: "💪 Smart Explorer!", msg: "Well done! You finished every puzzle with great effort!" };
+    }
+    return isID()
+      ? { title: "🌱 Semangat Belajar!", msg: "Keren, kamu sudah berjuang sampai selesai! Coba lagi supaya makin jago, ya!" }
+      : { title: "🌱 Keep Growing!", msg: "Great job finishing to the end! Play again to get even stronger!" };
+  }
+
   function renderEndSummary() {
+    const tot = TOTAL();
     const full = state.stars.filter((v) => v === 1).length;
     const half = state.stars.filter((v) => v === 0.5).length;
     const sum = state.stars.reduce((a, b) => a + b, 0);
+    const ratio = tot > 0 ? sum / tot : 0;
+
+    if (el.endTimeLbl) el.endTimeLbl.textContent = isID() ? "Waktu" : "Time";
+    if (el.endTimeVal) el.endTimeVal.textContent = formatDuration(state.elapsedSec);
+    if (el.endCorrectLbl) el.endCorrectLbl.textContent = isID() ? "Skor" : "Score";
+    if (el.endCorrectVal) el.endCorrectVal.textContent = `${sum % 1 === 0 ? sum : sum.toFixed(1)} / ${tot}`;
+
+    const appr = getAppreciation(ratio, state.elapsedSec, state.level);
+    if (el.endApprTitle) el.endApprTitle.textContent = appr.title;
+    if (el.endApprMsg) el.endApprMsg.textContent = appr.msg;
+
     el.endStars.innerHTML = `<div class="end-stars-grid">${state.stars.map((v) => progressStarSvg(v, 28)).join("")}</div>`;
     el.endScoreText.textContent = isID()
-      ? `Total: ${sum % 1 === 0 ? sum : sum.toFixed(1)} / ${TOTAL()} bintang (Penuh: ${full} · Setengah: ${half})`
-      : `Total: ${sum % 1 === 0 ? sum : sum.toFixed(1)} / ${TOTAL()} stars (Full: ${full} · Half: ${half})`;
+      ? `Bintang penuh: ${full} · Setengah: ${half}`
+      : `Full stars: ${full} · Half: ${half}`;
   }
   function showEndScreen() {
     clearCaraTimers();
+    state.elapsedSec = state.startTime ? Math.max(1, Math.round((Date.now() - state.startTime) / 1000)) : 1;
     const sum = state.stars.reduce((a, b) => a + b, 0);
     saveBest(state.catId, state.level, sum);
     showScreen("end");
@@ -4270,6 +4440,8 @@ window.LEVELS = [
     state.session = window.buildSession(catId, level);
     state.stars = Array(state.session.length).fill(0);
     state.salahCursor = 0;
+    state.startTime = Date.now();
+    state.elapsedSec = 0;
     showScreen("quiz");
     loadQuestion(0, !silentFirst);
   }
